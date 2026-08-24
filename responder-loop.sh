@@ -1,8 +1,6 @@
 #!/usr/bin/env sh
 set -eu
 
-OLLAMA_MODEL="cogito"
-
 while true; do
   echo "Waiting for update..."
 
@@ -37,39 +35,11 @@ while true; do
   echo "from:       $CHAT_ID"
   echo "text:       $TEXT"
 
-  echo "Sending to Ollama..."
-
-  OLLAMA_RESPONSE="$(
-    curl -f -sS \
-      "http://127.0.0.1:11434/api/generate" \
-      -H "Content-Type: application/json" \
-      -d "$(
-        jq -n \
-          --arg model "$OLLAMA_MODEL" \
-          --arg prompt "$TEXT" \
-          '{
-            model: $model,
-            prompt: $prompt,
-            stream: false
-          }'
-      )"
-  )"
-
-  REPLY="$(
-    printf '%s' "$OLLAMA_RESPONSE" \
-      | jq -r '.response // empty'
-  )"
-
-  if [ -z "$REPLY" ]; then
-    echo "Ollama returned no response."
-    echo "Raw Ollama response:"
-    printf '%s\n' "$OLLAMA_RESPONSE"
-    continue
-  fi
+  REPLY="$(./ollama-generate.sh "$TEXT")"
 
   echo "reply:      $REPLY"
 
   ./send-message.sh "$CHAT_ID" "$REPLY"
 
   echo
-done
+ done
