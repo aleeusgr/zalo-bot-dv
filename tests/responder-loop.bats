@@ -8,13 +8,8 @@ setup() {
 
   cat > get-updates.sh <<'EOF_GET_UPDATES'
 #!/usr/bin/env sh
-
-COUNT_FILE="./get-updates.count"
-
-if [ ! -f "$COUNT_FILE" ]; then
-  printf '1\n' > "$COUNT_FILE"
-
-  cat <<'JSON'
+printf '%s\n' '1' >> get-updates.calls
+cat <<'JSON'
 {
   "ok": true,
   "result": {
@@ -36,11 +31,6 @@ if [ ! -f "$COUNT_FILE" ]; then
   "error_code": 0
 }
 JSON
-
-  exit 0
-fi
-
-exit 1
 EOF_GET_UPDATES
 
   cat > send-message.sh <<'EOF_SEND_MESSAGE'
@@ -66,47 +56,68 @@ teardown() {
   rm -rf "$TEST_DIR"
 }
 
-@test "responder passes incoming Zalo text to response provider" {
-  run ./responder-loop.sh
+@test "one-shot mode polls exactly once" {
+  run ./responder-loop.sh --once
 
-  [ "$status" -ne 0 ]
+  [ "$status" -eq 0 ]
+  [ "$(wc -l < get-updates.calls)" -eq 1 ]
+}
+
+@test "responder passes incoming Zalo text to response provider" {
+  run ./responder-loop.sh --once
+
+  [ "$status" -eq 0 ]
   [ "$(cat ollama-prompt)" = "hi" ]
 }
 
 @test "responder sends provider response to original sender" {
-  run ./responder-loop.sh
+  run ./responder-loop.sh --once
 
-  [ -f sent-chat-id ]
-  [ -f sent-text ]
+  [ "$status" -eq 0 ]
   [ "$(cat sent-chat-id)" = "38cb2a30146efd30a47f" ]
   [ "$(cat sent-text)" = "Hello from Ollama" ]
 }
 
 @test "responder uses message.from.id rather than chat metadata" {
-  run ./responder-loop.sh
+  run ./responder-loop.sh --once
 
+  [ "$status" -eq 0 ]
   [ "$(cat sent-chat-id)" = "38cb2a30146efd30a47f" ]
 }
 
 @test "responder does not reply to update without text" {
   cat > get-updates.sh <<'EOF_GET_UPDATES_NO_TEXT'
 #!/usr/bin/env sh
-
-if [ ! -f ./called ]; then
-  touch ./called
-  printf '%s\n' \
-    '{"ok":true,"result":{"message":{"from":{"id":"chat-123"}}}}'
-  exit 0
-fi
-
-exit 1
+printf '%s\n' '{"ok":true,"result":{"message":{"from":{"id":"chat-123"}}}}'
 EOF_GET_UPDATES_NO_TEXT
-
   chmod +x get-updates.sh
 
-  run ./responder-loop.sh
+  run ./responder-loop.sh --once
 
+  [ "$status" -eq 0 ]
   [ ! -f ollama-prompt ]
   [ ! -f sent-chat-id ]
   [ ! -f sent-text ]
+}
+
+@test "responder does not reply to update without sender ID" {
+  cat > get-updates.sh <<'EOF_GET_UPDATES_NO_SENDER'
+#!/usr/bin/env sh
+printf '%s\n' '{"ok":true,"result":{"message":{"text":"hi"}}}'
+EOF_GET_UPDATES_NO_SENDER
+  chmod +x get-updates.sh
+
+  run ./responder-loop.sh --once
+
+  [ "$status" -eq 0 ]
+  [ ! -f ollama-prompt ]
+  [ ! -f sent-chat-id ]
+  [ ! -f sent-text ]
+}
+
+@test "unknown option fails without polling" {
+  run ./responder-loop.sh --bad-option
+
+  [ "$status" -eq 2 ]
+  [ ! -f get-updates.calls ]
 }
