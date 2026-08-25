@@ -5,6 +5,42 @@ usage() {
   printf 'Usage: %s [--once]\n' "$0" >&2
 }
 
+format_reservation_reply() {
+  PARSED="$1"
+
+  INTENT="$(printf '%s' "$PARSED" | jq -r '.intent')"
+
+  case "$INTENT" in
+    reservation)
+      MISSING="$(printf '%s' "$PARSED" | jq -r '.needs_clarification | join(", ")')"
+
+      if [ -n "$MISSING" ]; then
+        printf 'I can help with your reservation. Please clarify: %s.\n' "$MISSING"
+        return 0
+      fi
+
+      DATE="$(printf '%s' "$PARSED" | jq -r '.date')"
+      TIME="$(printf '%s' "$PARSED" | jq -r '.time')"
+      PARTY_SIZE="$(printf '%s' "$PARSED" | jq -r '.party_size')"
+      NAME="$(printf '%s' "$PARSED" | jq -r '.name // empty')"
+
+      if [ -n "$NAME" ]; then
+        printf 'Reservation understood: %s people on %s at %s, name %s.\n' \
+          "$PARTY_SIZE" "$DATE" "$TIME" "$NAME"
+      else
+        printf 'Reservation understood: %s people on %s at %s.\n' \
+          "$PARTY_SIZE" "$DATE" "$TIME"
+      fi
+      ;;
+    unclear)
+      printf 'Are you trying to make a table reservation?\n'
+      ;;
+    *)
+      return 1
+      ;;
+  esac
+}
+
 process_update() {
   RESPONSE="$1"
 
@@ -37,7 +73,14 @@ process_update() {
   echo "from:       $CHAT_ID"
   echo "text:       $TEXT"
 
-  REPLY="$(./ollama-generate.sh "$TEXT")"
+  PARSED="$(./reservation-parse.sh "$TEXT")"
+  INTENT="$(printf '%s' "$PARSED" | jq -r '.intent')"
+
+  if [ "$INTENT" = "not_reservation" ]; then
+    REPLY="$(./ollama-generate.sh "$TEXT")"
+  else
+    REPLY="$(format_reservation_reply "$PARSED")"
+  fi
 
   echo "reply:      $REPLY"
 
