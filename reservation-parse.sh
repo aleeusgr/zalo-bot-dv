@@ -38,7 +38,7 @@ $MESSAGE
 EOF_PROMPT
 )"
 
-RAW="$(./ollama-generate.sh "$PROMPT")"
+RAW="$(./ollama-generate-with-log.sh "$PROMPT")"
 
 if ! printf '%s' "$RAW" | jq -e '
   type == "object" and

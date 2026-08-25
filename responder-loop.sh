@@ -77,7 +77,7 @@ process_update() {
   INTENT="$(printf '%s' "$PARSED" | jq -r '.intent')"
 
   if [ "$INTENT" = "not_reservation" ]; then
-    REPLY="$(./ollama-generate.sh "$TEXT")"
+    REPLY="$(./ollama-generate-with-log.sh "$TEXT")"
   else
     REPLY="$(format_reservation_reply "$PARSED")"
   fi
