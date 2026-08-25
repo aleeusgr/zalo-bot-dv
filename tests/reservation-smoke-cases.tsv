@@ -1,0 +1,8 @@
+status	input	expected
+not tested	Book a table for 4 tomorrow at 19:30, name Minh	{"intent":"reservation","date":"2026-08-26","time":"19:30","party_size":4,"name":"Minh","needs_clarification":[]}
+not tested	Tomorrow 7:30pm 4 people Minh table please	{"intent":"reservation","date":"2026-08-26","time":"19:30","party_size":4,"name":"Minh","needs_clarification":[]}
+not tested	4 pax / tomorrow / 19:30 / Minh	{"intent":"reservation","date":"2026-08-26","time":"19:30","party_size":4,"name":"Minh","needs_clarification":[]}
+not tested	Minh, table tomorrow, four people, 7.30pm	{"intent":"reservation","date":"2026-08-26","time":"19:30","party_size":4,"name":"Minh","needs_clarification":[]}
+not tested	tmrw 730pm x4 minh table	{"intent":"reservation","date":"2026-08-26","time":"19:30","party_size":4,"name":"Minh","needs_clarification":[]}
+not tested	table pls minh 4p 26/8 19h30	{"intent":"reservation","date":"2026-08-26","time":"19:30","party_size":4,"name":"Minh","needs_clarification":[]}
+not tested	hello, are you open tomorrow?	{"intent":"not_reservation","date":null,"time":null,"party_size":null,"name":null,"needs_clarification":[]}
