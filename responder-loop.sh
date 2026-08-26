@@ -5,6 +5,22 @@ usage() {
   printf 'Usage: %s [--once]\n' "$0" >&2
 }
 
+merge_reservation_state() {
+  CURRENT="$1"
+  PROPOSED="$2"
+
+  jq -cn \
+    --argjson current "$CURRENT" \
+    --argjson proposed "$PROPOSED" '
+      $current + {
+        date: ($proposed.date // $current.date // null),
+        time: ($proposed.time // $current.time // null),
+        party_size: ($proposed.party_size // $current.party_size // null),
+        name: ($proposed.name // $current.name // null)
+      }
+    '
+}
+
 format_reservation_reply() {
   PARSED="$1"
 
