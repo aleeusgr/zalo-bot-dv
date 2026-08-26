@@ -8,13 +8,13 @@ setup() {
 
   export RESERVATION_TODAY="2026-08-25"
 
-  cat > ollama-generate.sh <<'EOF_OLLAMA'
+  cat > ollama-generate-with-log.sh <<'EOF_OLLAMA'
 #!/usr/bin/env sh
 printf '%s\n' "$1" > ollama-prompt
 printf '%s\n' '{"intent":"reservation","date":"2026-08-26","time":"19:30","party_size":4,"name":"Alex","needs_clarification":[]}'
 EOF_OLLAMA
 
-  chmod +x reservation-parse.sh ollama-generate.sh
+  chmod +x reservation-parse.sh ollama-generate-with-log.sh
 }
 
 teardown() {
@@ -49,11 +49,11 @@ teardown() {
 }
 
 @test "accepts incomplete reservation with clarification fields" {
-  cat > ollama-generate.sh <<'EOF_OLLAMA_INCOMPLETE'
+  cat > ollama-generate-with-log.sh <<'EOF_OLLAMA_INCOMPLETE'
 #!/usr/bin/env sh
 printf '%s\n' '{"intent":"reservation","date":"2026-08-26","time":null,"party_size":null,"name":null,"needs_clarification":["time","party_size"]}'
 EOF_OLLAMA_INCOMPLETE
-  chmod +x ollama-generate.sh
+  chmod +x ollama-generate-with-log.sh
 
   run ./reservation-parse.sh "I'd like a table tomorrow"
 
@@ -64,11 +64,11 @@ EOF_OLLAMA_INCOMPLETE
 }
 
 @test "accepts unclear intent without guessing reservation details" {
-  cat > ollama-generate.sh <<'EOF_OLLAMA_UNCLEAR'
+  cat > ollama-generate-with-log.sh <<'EOF_OLLAMA_UNCLEAR'
 #!/usr/bin/env sh
 printf '%s\n' '{"intent":"unclear","date":"2026-08-26","time":null,"party_size":4,"name":null,"needs_clarification":["intent","time"]}'
 EOF_OLLAMA_UNCLEAR
-  chmod +x ollama-generate.sh
+  chmod +x ollama-generate-with-log.sh
 
   run ./reservation-parse.sh "there will be four of us tomorrow"
 
@@ -77,11 +77,11 @@ EOF_OLLAMA_UNCLEAR
 }
 
 @test "rejects non-JSON model output" {
-  cat > ollama-generate.sh <<'EOF_OLLAMA_BAD'
+  cat > ollama-generate-with-log.sh <<'EOF_OLLAMA_BAD'
 #!/usr/bin/env sh
 printf '%s\n' 'Sure, I can help with that reservation.'
 EOF_OLLAMA_BAD
-  chmod +x ollama-generate.sh
+  chmod +x ollama-generate-with-log.sh
 
   run ./reservation-parse.sh "table tomorrow"
 
@@ -90,11 +90,11 @@ EOF_OLLAMA_BAD
 }
 
 @test "rejects JSON with wrong field types" {
-  cat > ollama-generate.sh <<'EOF_OLLAMA_BAD_TYPES'
+  cat > ollama-generate-with-log.sh <<'EOF_OLLAMA_BAD_TYPES'
 #!/usr/bin/env sh
 printf '%s\n' '{"intent":"reservation","date":"2026-08-26","time":"19:30","party_size":"four","name":"Alex","needs_clarification":[]}'
 EOF_OLLAMA_BAD_TYPES
-  chmod +x ollama-generate.sh
+  chmod +x ollama-generate-with-log.sh
 
   run ./reservation-parse.sh "table tomorrow at 7:30 for four"
 

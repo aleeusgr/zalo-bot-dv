@@ -43,7 +43,7 @@ teardown() {
 }
 
 @test "sends prompt to configured Ollama model" {
-  run ./ollama-generate.sh "hi"
+  run ./ollama-generate-with-log.sh "hi"
 
   [ "$status" -eq 0 ]
   [ "$output" = "Hello from Ollama" ]
@@ -53,7 +53,7 @@ teardown() {
 }
 
 @test "calls local Ollama generate API by default" {
-  run ./ollama-generate.sh "hi"
+  run ./ollama-generate-with-log.sh "hi"
 
   [ "$status" -eq 0 ]
   grep -q 'http://127.0.0.1:11434/api/generate' curl.args
@@ -63,7 +63,7 @@ teardown() {
   export OLLAMA_MODEL="llama-test"
   export OLLAMA_URL="http://ollama.test/generate"
 
-  run ./ollama-generate.sh "hi"
+  run ./ollama-generate-with-log.sh "hi"
 
   [ "$status" -eq 0 ]
   [ "$(jq -r '.model' request.json)" = "llama-test" ]
@@ -77,7 +77,7 @@ printf '%s\n' '{"model":"cogito","done":true,"done_reason":"stop"}'
 EOF_CURL_EMPTY
   chmod +x curl
 
-  run ./ollama-generate.sh "hi"
+  run ./ollama-generate-with-log.sh "hi"
 
   [ "$status" -ne 0 ]
   [[ "$output" == *"Ollama returned no response."* ]]
@@ -106,7 +106,7 @@ JSON
 EOF_CURL_USAGE
   chmod +x curl
 
-  run ./ollama-generate.sh "hi"
+  run ./ollama-generate-with-log.sh "hi"
 
   [ "$status" -eq 0 ]
   [ "$(wc -l < "$OLLAMA_LOG")" -eq 1 ]
@@ -120,7 +120,7 @@ EOF_CURL_USAGE
 @test "creates the log directory when needed" {
   export OLLAMA_LOG="$TEST_DIR/logs/ollama.jsonl"
 
-  run ./ollama-generate.sh "hi"
+  run ./ollama-generate-with-log.sh "hi"
 
   [ "$status" -eq 0 ]
   [ -f "$OLLAMA_LOG" ]
@@ -129,7 +129,7 @@ EOF_CURL_USAGE
 @test "supports overriding the log path" {
   export OLLAMA_LOG="$TEST_DIR/custom.jsonl"
 
-  run ./ollama-generate.sh "hi"
+  run ./ollama-generate-with-log.sh "hi"
 
   [ "$status" -eq 0 ]
   [ -f "$TEST_DIR/custom.jsonl" ]

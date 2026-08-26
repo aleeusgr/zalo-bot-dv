@@ -39,7 +39,7 @@ printf '%s\n' "$1" > sent-chat-id
 printf '%s\n' "$2" > sent-text
 EOF_SEND_MESSAGE
 
-  cat > ollama-generate.sh <<'EOF_OLLAMA'
+  cat > ollama-generate-with-log.sh <<'EOF_OLLAMA'
 #!/usr/bin/env sh
 printf '%s\n' "$1" > ollama-prompt
 printf '%s\n' "Hello from Ollama"
@@ -55,7 +55,7 @@ EOF_RESERVATION_PARSE
     responder-loop.sh \
     get-updates.sh \
     send-message.sh \
-    ollama-generate.sh \
+    ollama-generate-with-log.sh \
     reservation-parse.sh
 }
 
