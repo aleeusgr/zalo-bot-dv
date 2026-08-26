@@ -51,12 +51,19 @@ printf '%s\n' "$1" > reservation-input
 printf '%s\n' '{"intent":"not_reservation","date":null,"time":null,"party_size":null,"name":null,"needs_clarification":[]}'
 EOF_RESERVATION_PARSE
 
+  cat > reservation-session.sh <<'EOF_RESERVATION_SESSION'
+#!/usr/bin/env sh
+printf '%s\n' "$*" >> reservation-session.calls
+exit 1
+EOF_RESERVATION_SESSION
+
   chmod +x \
     responder-loop.sh \
     get-updates.sh \
     send-message.sh \
     ollama-generate-with-log.sh \
-    reservation-parse.sh
+    reservation-parse.sh \
+    reservation-session.sh
 }
 
 teardown() {
@@ -68,6 +75,13 @@ teardown() {
 
   [ "$status" -eq 0 ]
   [ "$(wc -l < get-updates.calls)" -eq 1 ]
+}
+
+@test "responder loads reservation session by sender ID before parsing" {
+  run ./responder-loop.sh --once
+
+  [ "$status" -eq 0 ]
+  [ "$(cat reservation-session.calls)" = "load 38cb2a30146efd30a47f" ]
 }
 
 @test "responder passes incoming text to reservation parser first" {

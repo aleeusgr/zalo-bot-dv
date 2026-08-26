@@ -73,6 +73,8 @@ process_update() {
   echo "from:       $CHAT_ID"
   echo "text:       $TEXT"
 
+  ACTIVE_SESSION="$(./reservation-session.sh load "$CHAT_ID" 2>/dev/null || true)"
+
   PARSED="$(./reservation-parse.sh "$TEXT")"
   INTENT="$(printf '%s' "$PARSED" | jq -r '.intent')"
 
