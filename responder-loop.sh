@@ -5,6 +5,21 @@ usage() {
   printf 'Usage: %s [--once]\n' "$0" >&2
 }
 
+add_reservation_clarification_state() {
+  STATE="$1"
+
+  printf '%s' "$STATE" | jq -c '
+    . + {
+      intent: "reservation",
+      needs_clarification: [
+        if .date == null then "date" else empty end,
+        if .time == null then "time" else empty end,
+        if .party_size == null then "party_size" else empty end
+      ]
+    }
+  '
+}
+
 merge_reservation_state() {
   CURRENT="$1"
   PROPOSED="$2"
@@ -94,10 +109,19 @@ process_update() {
   PARSED="$(./reservation-parse.sh "$TEXT")"
   INTENT="$(printf '%s' "$PARSED" | jq -r '.intent')"
 
+  REPLY_STATE="$PARSED"
+
+  if [ "$INTENT" = "reservation" ] && [ -n "$ACTIVE_SESSION" ]; then
+    MERGED_SESSION="$(merge_reservation_state "$ACTIVE_SESSION" "$PARSED")"
+    ./reservation-session.sh save "$CHAT_ID" "$MERGED_SESSION"
+  
+    REPLY_STATE="$(add_reservation_clarification_state "$MERGED_SESSION")"
+  fi
+
   if [ "$INTENT" = "not_reservation" ]; then
     REPLY="$(./ollama-generate-with-log.sh "$TEXT")"
   else
-    REPLY="$(format_reservation_reply "$PARSED")"
+    REPLY="$(format_reservation_reply "$REPLY_STATE")"
   fi
 
   echo "reply:      $REPLY"

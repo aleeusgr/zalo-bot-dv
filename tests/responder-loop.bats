@@ -193,3 +193,29 @@ EOF_GET_UPDATES_NO_SENDER
   [ "$status" -eq 2 ]
   [ ! -f get-updates.calls ]
 }
+
+@test "responder calculates missing fields from merged reservation state" {
+  cat > reservation-session.sh <<'EOF_RESERVATION_SESSION_MERGED_REPLY'
+#!/usr/bin/env sh
+case "$1" in
+  load)
+    printf '%s\n' '{"date":"2026-08-26","time":null,"party_size":4,"name":null}'
+    ;;
+  save)
+    exit 0
+    ;;
+esac
+EOF_RESERVATION_SESSION_MERGED_REPLY
+
+  cat > reservation-parse.sh <<'EOF_RESERVATION_PARSE_MERGED_REPLY'
+#!/usr/bin/env sh
+printf '%s\n' '{"intent":"reservation","date":null,"time":"19:30","party_size":null,"name":null,"needs_clarification":["date","party_size"]}'
+EOF_RESERVATION_PARSE_MERGED_REPLY
+
+  chmod +x reservation-session.sh reservation-parse.sh
+
+  run ./responder-loop.sh --once
+
+  [ "$status" -eq 0 ]
+  [ "$(cat sent-text)" = "Reservation understood: 4 people on 2026-08-26 at 19:30." ]
+}
