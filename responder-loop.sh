@@ -1,12 +1,48 @@
 #!/usr/bin/env sh
 set -eu
 
-OLLAMA_MODEL="cogito"
+usage() {
+  printf 'Usage: %s [--once]\n' "$0" >&2
+}
 
-while true; do
-  echo "Waiting for update..."
+format_reservation_reply() {
+  PARSED="$1"
 
-  RESPONSE="$(./get-updates.sh)"
+  INTENT="$(printf '%s' "$PARSED" | jq -r '.intent')"
+
+  case "$INTENT" in
+    reservation)
+      MISSING="$(printf '%s' "$PARSED" | jq -r '.needs_clarification | join(", ")')"
+
+      if [ -n "$MISSING" ]; then
+        printf 'I can help with your reservation. Please clarify: %s.\n' "$MISSING"
+        return 0
+      fi
+
+      DATE="$(printf '%s' "$PARSED" | jq -r '.date')"
+      TIME="$(printf '%s' "$PARSED" | jq -r '.time')"
+      PARTY_SIZE="$(printf '%s' "$PARSED" | jq -r '.party_size')"
+      NAME="$(printf '%s' "$PARSED" | jq -r '.name // empty')"
+
+      if [ -n "$NAME" ]; then
+        printf 'Reservation understood: %s people on %s at %s, name %s.\n' \
+          "$PARTY_SIZE" "$DATE" "$TIME" "$NAME"
+      else
+        printf 'Reservation understood: %s people on %s at %s.\n' \
+          "$PARTY_SIZE" "$DATE" "$TIME"
+      fi
+      ;;
+    unclear)
+      printf 'Are you trying to make a table reservation?\n'
+      ;;
+    *)
+      return 1
+      ;;
+  esac
+}
+
+process_update() {
+  RESPONSE="$1"
 
   TEXT="$(
     printf '%s' "$RESPONSE" \
@@ -25,51 +61,54 @@ while true; do
 
   if [ -z "$TEXT" ]; then
     echo "No text message in update."
-    continue
+    return 0
   fi
 
   if [ -z "$CHAT_ID" ]; then
     echo "No sender ID in update."
-    continue
+    return 0
   fi
 
   echo "message_id: $MESSAGE_ID"
   echo "from:       $CHAT_ID"
   echo "text:       $TEXT"
 
-  echo "Sending to Ollama..."
+  PARSED="$(./reservation-parse.sh "$TEXT")"
+  INTENT="$(printf '%s' "$PARSED" | jq -r '.intent')"
 
-  OLLAMA_RESPONSE="$(
-    curl -f -sS \
-      "http://127.0.0.1:11434/api/generate" \
-      -H "Content-Type: application/json" \
-      -d "$(
-        jq -n \
-          --arg model "$OLLAMA_MODEL" \
-          --arg prompt "$TEXT" \
-          '{
-            model: $model,
-            prompt: $prompt,
-            stream: false
-          }'
-      )"
-  )"
-
-  REPLY="$(
-    printf '%s' "$OLLAMA_RESPONSE" \
-      | jq -r '.response // empty'
-  )"
-
-  if [ -z "$REPLY" ]; then
-    echo "Ollama returned no response."
-    echo "Raw Ollama response:"
-    printf '%s\n' "$OLLAMA_RESPONSE"
-    continue
+  if [ "$INTENT" = "not_reservation" ]; then
+    REPLY="$(./ollama-generate-with-log.sh "$TEXT")"
+  else
+    REPLY="$(format_reservation_reply "$PARSED")"
   fi
 
   echo "reply:      $REPLY"
 
   ./send-message.sh "$CHAT_ID" "$REPLY"
-
   echo
-done
+}
+
+poll_once() {
+  echo "Waiting for update..."
+  RESPONSE="$(./get-updates.sh)"
+  process_update "$RESPONSE"
+}
+
+main() {
+  case "${1-}" in
+    "")
+      while true; do
+        poll_once
+      done
+      ;;
+    --once)
+      poll_once
+      ;;
+    *)
+      usage
+      return 2
+      ;;
+  esac
+}
+
+main "$@"

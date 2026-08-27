@@ -1,0 +1,9 @@
+[Notification] Bot successfully created
+
+You can access the Bot management application at: https://zalo.me/s/botcreator/
+Please use the following token for HTTP API integration: see secrets file
+
+Note: Please keep this token safe and secure, as anyone possessing it can control your bot. For more information on Zalo Bot integration, please refer to the documentation at: https://bot.zaloplatforms.com/docs/build-your-bot/
+
+You can share the Bot with groups to use it alongside friends and colleagues.
+Group sharing link: https://bot.zaloplatforms.com/groups/invite/bot.LziwLzVP
