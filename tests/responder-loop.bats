@@ -39,7 +39,7 @@ printf '%s\n' "$1" > sent-chat-id
 printf '%s\n' "$2" > sent-text
 EOF_SEND_MESSAGE
 
-  cat > ollama-generate.sh <<'EOF_OLLAMA'
+  cat > ollama-generate-with-log.sh <<'EOF_OLLAMA'
 #!/usr/bin/env sh
 printf '%s\n' "$1" > ollama-prompt
 printf '%s\n' "Hello from Ollama"
@@ -51,12 +51,19 @@ printf '%s\n' "$1" > reservation-input
 printf '%s\n' '{"intent":"not_reservation","date":null,"time":null,"party_size":null,"name":null,"needs_clarification":[]}'
 EOF_RESERVATION_PARSE
 
+  cat > reservation-session.sh <<'EOF_RESERVATION_SESSION'
+#!/usr/bin/env sh
+printf '%s\n' "$*" >> reservation-session.calls
+exit 1
+EOF_RESERVATION_SESSION
+
   chmod +x \
     responder-loop.sh \
     get-updates.sh \
     send-message.sh \
-    ollama-generate.sh \
-    reservation-parse.sh
+    ollama-generate-with-log.sh \
+    reservation-parse.sh \
+    reservation-session.sh
 }
 
 teardown() {
@@ -68,6 +75,13 @@ teardown() {
 
   [ "$status" -eq 0 ]
   [ "$(wc -l < get-updates.calls)" -eq 1 ]
+}
+
+@test "responder loads reservation session by sender ID before parsing" {
+  run ./responder-loop.sh --once
+
+  [ "$status" -eq 0 ]
+  [ "$(cat reservation-session.calls)" = "load 38cb2a30146efd30a47f" ]
 }
 
 @test "responder passes incoming text to reservation parser first" {
@@ -178,4 +192,30 @@ EOF_GET_UPDATES_NO_SENDER
 
   [ "$status" -eq 2 ]
   [ ! -f get-updates.calls ]
+}
+
+@test "responder calculates missing fields from merged reservation state" {
+  cat > reservation-session.sh <<'EOF_RESERVATION_SESSION_MERGED_REPLY'
+#!/usr/bin/env sh
+case "$1" in
+  load)
+    printf '%s\n' '{"date":"2026-08-26","time":null,"party_size":4,"name":null}'
+    ;;
+  save)
+    exit 0
+    ;;
+esac
+EOF_RESERVATION_SESSION_MERGED_REPLY
+
+  cat > reservation-parse.sh <<'EOF_RESERVATION_PARSE_MERGED_REPLY'
+#!/usr/bin/env sh
+printf '%s\n' '{"intent":"reservation","date":null,"time":"19:30","party_size":null,"name":null,"needs_clarification":["date","party_size"]}'
+EOF_RESERVATION_PARSE_MERGED_REPLY
+
+  chmod +x reservation-session.sh reservation-parse.sh
+
+  run ./responder-loop.sh --once
+
+  [ "$status" -eq 0 ]
+  [ "$(cat sent-text)" = "Reservation understood: 4 people on 2026-08-26 at 19:30." ]
 }
